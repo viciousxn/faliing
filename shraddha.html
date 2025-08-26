@@ -1,0 +1,343 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Shraddha – Falling from the Mountain (Safe Animation)</title>
+  <style>
+    :root {
+      --sky-top: #86c5ff;
+      --sky-bottom: #e6f3ff;
+      --mountain-dark: #5c6c7a;
+      --mountain-mid: #7b8c98;
+      --mountain-light: #9eacb6;
+      --pine: #2f6b52;
+      --fall-duration: 6s; /* base fall duration */
+    }
+
+    * { box-sizing: border-box; }
+    html, body { height: 100%; margin: 0; }
+    body {
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, "Helvetica Neue", Arial, "Noto Sans", "Apple Color Emoji", "Segoe UI Emoji";
+      display: grid;
+      grid-template-rows: auto 1fr auto;
+      background: linear-gradient(to bottom, var(--sky-top), var(--sky-bottom));
+      overflow: hidden;
+    }
+
+    header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 1rem;
+      padding: 0.75rem 1rem;
+      background: rgba(255,255,255,0.6);
+      -webkit-backdrop-filter: blur(6px);
+      backdrop-filter: blur(6px);
+      border-bottom: 1px solid rgba(0,0,0,0.06);
+    }
+    header h1 { font-size: clamp(1rem, 2.5vw, 1.25rem); margin: 0; }
+
+    .controls { display: flex; gap: 0.5rem; flex-wrap: wrap; }
+    button, .slider {
+      appearance: none;
+      border: none;
+      padding: 0.6rem 0.9rem;
+      border-radius: 999px;
+      background: #0f172a;
+      color: #fff;
+      cursor: pointer;
+      box-shadow: 0 6px 20px rgba(15,23,42,0.25);
+      transition: transform 120ms ease, opacity 120ms ease;
+      font-weight: 600;
+    }
+    button:hover { transform: translateY(-1px); }
+    button:active { transform: translateY(0); }
+    .ghost {
+      background: #64748b;
+    }
+    .slider {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.6rem;
+      padding-right: 0.8rem;
+      background: #1f2937;
+    }
+    .slider input[type="range"] {
+      appearance: none;
+      width: 140px;
+      height: 6px;
+      background: rgba(255,255,255,0.25);
+      border-radius: 999px;
+      outline: none;
+    }
+    .slider input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 18px; height: 18px; border-radius: 50%;
+      background: white; box-shadow: 0 2px 8px rgba(0,0,0,0.3);
+      cursor: pointer;
+    }
+
+    /* Scene */
+    .scene {
+      position: relative;
+      height: 100%;
+      overflow: hidden;
+      isolation: isolate;
+    }
+
+    /* Clouds */
+    .cloud {
+      position: absolute;
+      top: 5vh;
+      width: 200px; height: 60px;
+      background: white;
+      border-radius: 60px;
+      box-shadow: 60px 10px 0 10px white, 120px -10px 0 0 white;
+      opacity: 0.8;
+      animation: drift linear infinite;
+    }
+    .cloud.c1 { left: -250px; animation-duration: 48s; animation-delay: 0s; top: 10vh; }
+    .cloud.c2 { left: -300px; animation-duration: 60s; animation-delay: 6s; top: 20vh; transform: scale(1.2); opacity: 0.7; }
+    .cloud.c3 { left: -200px; animation-duration: 52s; animation-delay: 12s; top: 30vh; transform: scale(0.85); opacity: 0.9; }
+    @keyframes drift {
+      from { transform: translateX(0) scale(var(--s,1)); }
+      to { transform: translateX(140vw) scale(var(--s,1)); }
+    }
+
+    /* Mountains (parallax) */
+    .layer { position: absolute; inset: 0; pointer-events: none; }
+    .range { position: absolute; bottom: -8vh; left: -10vw; width: 120vw; height: 50vh; transform: translateZ(0); }
+    .range.back { fill: var(--mountain-light); filter: drop-shadow(0 -2px 18px rgba(0,0,0,0.18)); }
+    .range.mid  { fill: var(--mountain-mid); box-shadow: 0 -8px 20px rgba(0,0,0,0.15); }
+    .range.front{ fill: var(--mountain-dark); box-shadow: 0 -10px 22px rgba(0,0,0,0.18); }
+
+    /* Pine trees */
+    .pines { position: absolute; bottom: -2vh; width: 140vw; left: -20vw; height: 25vh; }
+    .pine { position: absolute; bottom: 0; width: 0; height: 0; border-left: 14px solid transparent; border-right: 14px solid transparent; border-bottom: 36px solid var(--pine); filter: drop-shadow(0 6px 4px rgba(0,0,0,0.2)); }
+
+    /* Cliff edge on left */
+    .cliff { position: absolute; left: 0; top: 22vh; width: 30vw; height: 70vh; background: linear-gradient(#6b7b88, #3a474f); clip-path: polygon(0 0, 65% 0, 82% 10%, 85% 20%, 80% 30%, 90% 45%, 85% 60%, 95% 80%, 100% 100%, 0 100%); box-shadow: 0 20px 40px rgba(0,0,0,0.35); }
+
+    /* Shraddha character */
+    .shraddha {
+      position: absolute;
+      top: -20vh; /* start above screen */
+      left: 55vw;
+      width: 90px;
+      height: 180px;
+      transform: translateX(-50%);
+      animation: fall var(--fall-duration) linear infinite;
+      z-index: 10;
+    }
+    .shraddha.paused { animation-play-state: paused; }
+    .shraddha.slow { animation-duration: calc(var(--fall-duration) * 2.2); }
+
+    /* Parachute */
+    .parachute { position: absolute; left: 50%; transform: translateX(-50%); top: -18px; width: 140px; height: 80px; display: none; }
+    .parachute .canopy {
+      width: 100%; height: 100%; border-top-left-radius: 140px 80px; border-top-right-radius: 140px 80px; background: radial-gradient(circle at 30% 30%, #ffadc4, #ff6fa0); border: 3px solid rgba(0,0,0,0.2); border-bottom: none;
+    }
+    .parachute.active { display: block; animation: sway 2.6s ease-in-out infinite alternate; }
+    .lines { position: absolute; left: 50%; transform: translateX(-50%); top: 58px; width: 100px; height: 60px; }
+    .lines::before, .lines::after { content: ""; position: absolute; top: 0; width: 2px; height: 100%; background: rgba(0,0,0,0.25); }
+    .lines::before { left: 12px; }
+    .lines::after  { right: 12px; }
+
+    /* Simple cartoon body using CSS only */
+    .body { position: absolute; left: 50%; transform: translateX(-50%); top: 0; width: 90px; height: 180px; }
+    .head { position: absolute; top: 8px; left: 50%; transform: translateX(-50%); width: 56px; height: 56px; background: #ffd8b6; border-radius: 50%; box-shadow: inset 0 -6px 0 rgba(0,0,0,0.05); }
+    .hair { position: absolute; top: 0; left: 50%; transform: translateX(-50%); width: 64px; height: 40px; background: #3a2b1a; border-top-left-radius: 32px 24px; border-top-right-radius: 32px 24px; border-bottom-left-radius: 26px 20px; border-bottom-right-radius: 26px 20px; }
+    .ponytail { position: absolute; top: 16px; right: -10px; width: 20px; height: 38px; background: #3a2b1a; border-radius: 10px; transform: rotate(12deg); }
+    .eye { position: absolute; top: 26px; width: 6px; height: 6px; background: #333; border-radius: 50%; }
+    .eye.l { left: calc(50% - 10px); }
+    .eye.r { left: calc(50% + 10px); }
+    .smile { position: absolute; top: 40px; left: 50%; width: 22px; height: 12px; border-bottom: 3px solid #e25a6d; border-radius: 0 0 22px 22px; transform: translateX(-50%); }
+
+    .torso { position: absolute; top: 68px; left: 50%; transform: translateX(-50%); width: 82px; height: 70px; background: linear-gradient(135deg, #6d83f2, #3c53e7); border-radius: 18px; box-shadow: 0 10px 16px rgba(0,0,0,0.2); display: grid; place-items: center; color: white; font-weight: 800; letter-spacing: 0.5px; text-transform: uppercase; font-size: 12px; }
+    .arm { position: absolute; top: 84px; width: 16px; height: 56px; background: #ffd8b6; border-radius: 8px; transform-origin: top center; animation: flail 0.9s ease-in-out infinite alternate; }
+    .arm.l { left: calc(50% - 52px); transform: rotate(-16deg); }
+    .arm.r { left: calc(50% + 36px); transform: rotate(16deg); }
+    .leg { position: absolute; top: 136px; width: 18px; height: 60px; background: #2c3e50; border-radius: 10px; transform-origin: top center; animation: kick 0.9s ease-in-out infinite alternate; }
+    .leg.l { left: calc(50% - 24px); }
+    .leg.r { left: calc(50% + 8px); animation-delay: 0.3s; }
+
+    @keyframes flail { from { transform: rotate(-18deg); } to { transform: rotate(18deg); } }
+    @keyframes kick  { from { transform: rotate(10deg); } to { transform: rotate(-10deg); } }
+    @keyframes sway  { from { transform: translateX(-50%) rotate(-3deg); } to { transform: translateX(-50%) rotate(3deg); } }
+
+    /* Falling motion */
+    @keyframes fall {
+      0%   { transform: translate(-50%, -40vh) rotate(0deg); }
+      20%  { transform: translate(-50%, 0vh) rotate(5deg); }
+      40%  { transform: translate(-50%, 30vh) rotate(-6deg); }
+      60%  { transform: translate(-50%, 55vh) rotate(4deg); }
+      80%  { transform: translate(-50%, 80vh) rotate(-2deg); }
+      100% { transform: translate(-50%, 110vh) rotate(0deg); }
+    }
+
+    /* Ground / meadow */
+    .ground { position: absolute; bottom: -6vh; left: -10vw; width: 130vw; height: 20vh; background: linear-gradient(#5bb86a, #2f9a46); border-top-left-radius: 50% 18vh; border-top-right-radius: 50% 18vh; box-shadow: 0 -10px 30px rgba(0,0,0,0.25) inset; z-index: 5; }
+
+    footer {
+      padding: 0.6rem 1rem; font-size: 0.9rem; color: #0f172a; background: rgba(255,255,255,0.5); border-top: 1px solid rgba(0,0,0,0.06); display: flex; justify-content: space-between; align-items: center; gap: 0.75rem;
+    }
+    .hint { opacity: 0.7; }
+
+    /* Accessibility: reduce motion preference */
+    @media (prefers-reduced-motion: reduce) {
+      .shraddha, .cloud { animation: none !important; }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>⛰️ Shraddha – Falling from the Mountain</h1>
+    <div class="controls">
+      <button id="toggle">Pause</button>
+      <button id="reset" class="ghost" title="Restart the fall">Reset</button>
+      <button id="para" title="Deploy a parachute for a safe landing">Parachute</button>
+      <span class="slider" title="Adjust fall speed">
+        <label for="speed" style="font-weight:700;">Speed</label>
+        <input id="speed" type="range" min="1" max="10" value="5" />
+      </span>
+    </div>
+  </header>
+
+  <main class="scene" role="img" aria-label="Cartoon scene of Shraddha safely falling from a mountain with optional parachute.">
+    <!-- Clouds drifting -->
+    <div class="cloud c1"></div>
+    <div class="cloud c2"></div>
+    <div class="cloud c3"></div>
+
+    <!-- Cliff edge -->
+    <div class="cliff" aria-hidden="true"></div>
+
+    <!-- Character: Shraddha -->
+    <div class="shraddha" id="shraddha">
+      <div class="parachute" id="parachute" aria-hidden="true">
+        <div class="canopy"></div>
+        <div class="lines"></div>
+      </div>
+      <div class="body">
+        <div class="head" aria-hidden="true"></div>
+        <div class="hair" aria-hidden="true"></div>
+        <div class="ponytail" aria-hidden="true"></div>
+        <span class="eye l" aria-hidden="true"></span>
+        <span class="eye r" aria-hidden="true"></span>
+        <span class="smile" aria-hidden="true"></span>
+        <div class="torso" aria-label="Her name tag reads Shraddha">Shraddha</div>
+        <div class="arm l" aria-hidden="true"></div>
+        <div class="arm r" aria-hidden="true"></div>
+        <div class="leg l" aria-hidden="true"></div>
+        <div class="leg r" aria-hidden="true"></div>
+      </div>
+    </div>
+
+    <!-- Mountains: back/mid/front layers for depth -->
+    <svg class="layer" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
+      <polygon class="range back" points="0,90 10,80 20,85 32,70 44,82 58,66 70,78 84,60 100,72 100,100 0,100" />
+    </svg>
+    <svg class="layer" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
+      <polygon class="range mid" points="0,95 8,88 18,92 28,84 36,88 52,76 64,84 76,78 88,86 100,80 100,100 0,100" />
+    </svg>
+    <svg class="layer" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
+      <polygon class="range front" points="0,98 6,94 16,96 26,94 38,92 48,95 60,90 70,94 82,92 94,95 100,92 100,100 0,100" />
+    </svg>
+
+    <!-- Pines -->
+    <div class="pines" aria-hidden="true">
+      <div class="pine" style="left:5%"></div>
+      <div class="pine" style="left:10%"></div>
+      <div class="pine" style="left:16%"></div>
+      <div class="pine" style="left:22%"></div>
+      <div class="pine" style="left:28%"></div>
+      <div class="pine" style="left:34%"></div>
+      <div class="pine" style="left:40%"></div>
+      <div class="pine" style="left:48%"></div>
+      <div class="pine" style="left:56%"></div>
+      <div class="pine" style="left:64%"></div>
+      <div class="pine" style="left:72%"></div>
+      <div class="pine" style="left:80%"></div>
+      <div class="pine" style="left:88%"></div>
+      <div class="pine" style="left:96%"></div>
+    </div>
+
+    <div class="ground" aria-hidden="true"></div>
+  </main>
+
+  <footer>
+    <span>Made for 💫 Shraddha</span>
+    <span class="hint">Tip: Press <kbd>Space</kbd> to pause/resume, <kbd>P</kbd> for parachute.</span>
+  </footer>
+
+  <script>
+    const charEl = document.getElementById('shraddha');
+    const toggleBtn = document.getElementById('toggle');
+    const resetBtn = document.getElementById('reset');
+    const paraBtn = document.getElementById('para');
+    const speedEl = document.getElementById('speed');
+    const parachute = document.getElementById('parachute');
+
+    let parachuteDeployed = false;
+
+    function updateSpeed() {
+      // Map slider 1..10 to 10s..3s duration (inverse: higher slider -> faster)
+      const v = Number(speedEl.value);
+      const duration = (10 - v) * 0.7 + 3; // 3s..9.3s
+      charEl.style.animationDuration = duration + 's';
+    }
+
+    function togglePause() {
+      const isPaused = charEl.classList.toggle('paused');
+      toggleBtn.textContent = isPaused ? 'Resume' : 'Pause';
+    }
+
+    function resetFall() {
+      // restart CSS animation by cloning node
+      const clone = charEl.cloneNode(true);
+      charEl.parentNode.replaceChild(clone, charEl);
+      // rebind references after replacement
+      bindCharacter(clone);
+      if (parachuteDeployed) deployParachute();
+      updateSpeed();
+      toggleBtn.textContent = 'Pause';
+    }
+
+    function deployParachute() {
+      parachuteDeployed = !parachuteDeployed;
+      const p = document.getElementById('parachute');
+      if (parachuteDeployed) {
+        p.classList.add('active');
+        // slow the fall when parachute is active
+        const currentDur = parseFloat(getComputedStyle(document.getElementById('shraddha')).animationDuration);
+        document.getElementById('shraddha').classList.add('slow');
+      } else {
+        p.classList.remove('active');
+        document.getElementById('shraddha').classList.remove('slow');
+      }
+    }
+
+    function bindCharacter(el) {
+      // Rebind after reset
+      el.id = 'shraddha';
+      el.querySelector('#parachute').id = 'parachute';
+    }
+
+    // Init
+    updateSpeed();
+    speedEl.addEventListener('input', updateSpeed);
+    toggleBtn.addEventListener('click', togglePause);
+    resetBtn.addEventListener('click', resetFall);
+    paraBtn.addEventListener('click', deployParachute);
+
+    // Keyboard shortcuts
+    window.addEventListener('keydown', (e) => {
+      if (e.code === 'Space') { e.preventDefault(); togglePause(); }
+      if (e.key.toLowerCase() === 'p') { deployParachute(); }
+      if (e.key.toLowerCase() === 'r') { resetFall(); }
+    });
+  </script>
+</body>
+</html>
